@@ -555,7 +555,16 @@ while : ; do
 	fn_log_info "From: $SSH_SRC_FOLDER_PREFIX$SRC_FOLDER/"
 	fn_log_info "To:   $SSH_DEST_FOLDER_PREFIX$DEST/"
 
-	CMD="rsync"
+	CMD=${RSYNC_BIN}
+
+	if [ -z "$CMD" ]; then
+		CMD=$(which rsync)
+	fi
+	if [ -z "$CMD" ]; then
+		fn_log_error "Can't find rsync: check if it's installed, then update PATH env var or set RSYNC_BIN env var."
+		exit 1
+	fi
+
 	if [ -n "$SSH_CMD" ]; then
 		RSYNC_FLAGS="$RSYNC_FLAGS --compress"
 		if [ -n "$ID_RSA" ] ; then
