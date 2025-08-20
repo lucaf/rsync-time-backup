@@ -177,7 +177,6 @@ fn_expire_backups() {
 }
 
 fn_parse_ssh() {
-	SSH_CMD=${SSH_CMD:-"ssh"}
 	# To keep compatibility with bash version < 3, we use grep
 	if echo "$DEST_FOLDER"|grep -Eq '^[A-Za-z0-9\._%\+\-]+@[A-Za-z0-9.\-]+\:.+$'
 	then
@@ -185,9 +184,9 @@ fn_parse_ssh() {
 		SSH_HOST=$(echo "$DEST_FOLDER" | sed -E  's/^([A-Za-z0-9\._%\+\-]+)@([A-Za-z0-9.\-]+)\:(.+)$/\2/')
 		SSH_DEST_FOLDER=$(echo "$DEST_FOLDER" | sed -E  's/^([A-Za-z0-9\._%\+\-]+)@([A-Za-z0-9.\-]+)\:(.+)$/\3/')
 		if [ -n "$ID_RSA" ] ; then
-			SSH_CMD="$SSH_CMD -p $SSH_PORT -i $ID_RSA ${SSH_USER}@${SSH_HOST}"
+			SSH_CMD="$SSH_BIN $SSH_ARGS -p $SSH_PORT -i $ID_RSA ${SSH_USER}@${SSH_HOST}"
 		else
-			SSH_CMD="$SSH_CMD -p $SSH_PORT ${SSH_USER}@${SSH_HOST}"
+			SSH_CMD="$SSH_BIN $SSH_ARGS -p $SSH_PORT ${SSH_USER}@${SSH_HOST}"
 		fi
 		SSH_DEST_FOLDER_PREFIX="${SSH_USER}@${SSH_HOST}:"
 	elif echo "$SRC_FOLDER"|grep -Eq '^[A-Za-z0-9\._%\+\-]+@[A-Za-z0-9.\-]+\:.+$'
@@ -196,9 +195,9 @@ fn_parse_ssh() {
 		SSH_HOST=$(echo "$SRC_FOLDER" | sed -E  's/^([A-Za-z0-9\._%\+\-]+)@([A-Za-z0-9.\-]+)\:(.+)$/\2/')
 		SSH_SRC_FOLDER=$(echo "$SRC_FOLDER" | sed -E  's/^([A-Za-z0-9\._%\+\-]+)@([A-Za-z0-9.\-]+)\:(.+)$/\3/')
 		if [ -n "$ID_RSA" ] ; then
-			SSH_CMD="$SSH_CMD -p $SSH_PORT -i $ID_RSA ${SSH_USER}@${SSH_HOST}"
+			SSH_CMD="$SSH_BIN $SSH_ARGS -p $SSH_PORT -i $ID_RSA ${SSH_USER}@${SSH_HOST}"
 		else
-			SSH_CMD="$SSH_CMD -p $SSH_PORT ${SSH_USER}@${SSH_HOST}"
+			SSH_CMD="$SSH_BIN $SSH_ARGS -p $SSH_PORT ${SSH_USER}@${SSH_HOST}"
 		fi
 		SSH_SRC_FOLDER_PREFIX="${SSH_USER}@${SSH_HOST}:"
 	fi
@@ -266,6 +265,7 @@ fn_df_t() {
 # -----------------------------------------------------------------------------
 # Source and destination information
 # -----------------------------------------------------------------------------
+
 SSH_USER=""
 SSH_HOST=""
 SSH_DEST_FOLDER=""
@@ -284,6 +284,24 @@ AUTO_DELETE_LOG="1"
 LOG_TO_DEST="0"
 EXPIRATION_STRATEGY="1:1 30:7 365:30"
 AUTO_EXPIRE="1"
+
+if [ -z "$SSH_BIN" ]; then
+	SSH_BIN=$(which ssh)
+fi
+
+if [ ! -x "$SSH_BIN" ]; then
+	fn_log_error "Can't find an executable ssh: check if it's installed, then update PATH env var or set SSH_BIN env var."
+	exit 1
+fi
+
+if [ -z "$RSYNC_BIN" ]; then
+	RSYNC_BIN=$(which rsync)
+fi
+
+if [ ! -x "$RSYNC_BIN" ]; then
+	fn_log_error "Can't find an executable rsync: check if it's installed, then update PATH env var or set RSYNC_BIN env var."
+	exit 1
+fi
 
 RSYNC_FLAGS="-D --numeric-ids --links --hard-links --one-file-system --itemize-changes --times --recursive --perms --owner --group --stats --human-readable"
 
@@ -556,22 +574,14 @@ while : ; do
 	fn_log_info "From: $SSH_SRC_FOLDER_PREFIX$SRC_FOLDER/"
 	fn_log_info "To:   $SSH_DEST_FOLDER_PREFIX$DEST/"
 
-	CMD=${RSYNC_BIN}
-
-	if [ -z "$CMD" ]; then
-		CMD=$(which rsync)
-	fi
-	if [ -z "$CMD" ]; then
-		fn_log_error "Can't find rsync: check if it's installed, then update PATH env var or set RSYNC_BIN env var."
-		exit 1
-	fi
+	CMD=$RSYNC_BIN
 
 	if [ -n "$SSH_CMD" ]; then
 		RSYNC_FLAGS="$RSYNC_FLAGS --compress"
 		if [ -n "$ID_RSA" ] ; then
-			CMD="$CMD  -e 'ssh -p $SSH_PORT -i $ID_RSA -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'"
+			CMD="$CMD  -e '$SSH_BIN $SSH_ARGS -p $SSH_PORT -i $ID_RSA -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'"
 		else
-			CMD="$CMD  -e 'ssh -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'"
+			CMD="$CMD  -e '$SSH_BIN $SSH_ARGS -p $SSH_PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null'"
 		fi
 	fi
 	CMD="$CMD $RSYNC_FLAGS"
