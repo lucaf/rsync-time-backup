@@ -235,11 +235,11 @@ fn_mkdir() {
 
 # Removes a file or symlink - not for directories
 fn_rm_file() {
-	fn_run_cmd "rm -f -- '$1'"
+	fn_run_cmd "chmod u+w '$1' && rm -rf -- '$1'"
 }
 
 fn_rm_dir() {
-	fn_run_cmd "rm -rf -- '$1'"
+	fn_run_cmd "chmod -R u+w '$1' && rm -rf -- '$1'"
 }
 
 fn_touch() {
